@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PICCHI — AI Personal Assistant</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#02050a" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body {
+      background: #02050a;
+      color: #e0f7ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      background: rgba(5, 14, 28, 0.85);
+      border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(10px);
+    }
+    .brand {
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #00f0ff;
+      text-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sync-badge {
+      font-size: 0.7rem;
+      padding: 3px 9px;
+      border-radius: 20px;
+      background: rgba(0, 255, 136, 0.12);
+      color: #00ff88;
+      border: 1px solid rgba(0, 255, 136, 0.4);
+      letter-spacing: 1px;
+    }
+    .header-actions { display: flex; gap: 10px; }
+    .icon-btn {
+      background: rgba(0, 240, 255, 0.1);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: #00f0ff;
+      padding: 7px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: 0.2s;
+    }
+    .icon-btn:hover { background: rgba(0, 240, 255, 0.25); }
+
+    /* Responsive Layout (PC 2-Column, Mobile Stacked) */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1350px;
+      width: 100%;
+      margin: 0 auto;
+      flex: 1;
+    }
+    @media (max-width: 900px) {
+      .main-grid { grid-template-columns: 1fr; padding: 14px; gap: 16px; }
+    }
+
+    .panel {
+      background: radial-gradient(circle at top, #07172b 0%, #02060d 100%);
+      border: 1px solid rgba(0, 240, 255, 0.22);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Hologram Core */
+    .hologram-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 0;
+    }
+    .avatar-ring {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      box-shadow: 0 0 35px rgba(0, 240, 255, 0.35), inset 0 0 25px rgba(0, 240, 255, 0.3);
+      overflow: hidden;
+      animation: floatHol 4s ease-in-out infinite;
+    }
+    @keyframes floatHol {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .avatar-ring img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      mix-blend-mode: screen;
+      filter: drop-shadow(0 0 12px #00f0ff);
+    }
+    .scanline {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 3px,
+        rgba(0, 240, 255, 0.08) 4px
+      );
+      pointer-events: none;
+    }
+
+    /* Audio Waveform */
+    .wave-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 34px;
+      margin-top: 14px;
+    }
+    .bar {
+      width: 4px;
+      height: 8px;
+      background: #00f0ff;
+      border-radius: 4px;
+      box-shadow: 0 0 8px #00f0ff;
+      transition: height 0.12s ease;
+    }
+    .speaking .bar { animation: waveAnim 0.45s infinite alternate ease-in-out; }
+    .speaking .bar:nth-child(2n) { animation-delay: 0.15s; }
+    .speaking .bar:nth-child(3n) { animation-delay: 0.3s; }
+    @keyframes waveAnim {
+      0% { height: 6px; }
+      100% { height: 30px; }
+    }
+
+    .status-label {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #7ad7f0;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .speech-text {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 1.05rem;
+      color: #ffffff;
+      min-height: 46px;
+      padding: 0 10px;
+    }
+
+    /* Chat Controls */
+    .chat-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .chat-controls input {
+      flex: 1;
+      background: rgba(0, 15, 30, 0.9);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: #fff;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .send-btn, .mic-btn {
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      border: none;
+      color: #fff;
+      padding: 0 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .mic-btn.listening { background: linear-gradient(135deg, #ff2a5f, #ff6b00); }
+
+    /* AI Firewall Wall Panel */
+    .fw-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .fw-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #00f0ff;
+    }
+    .fw-status {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #00ff88;
+    }
+    .fw-status.danger { color: #ff3b5c; animation: blink 0.7s infinite; }
+    @keyframes blink { 50% { opacity: 0.4; } }
+
+    #firewallCanvas {
+      width: 100%;
+      height: 270px;
+      background: #010409;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      display: block;
+    }
+
+    .fw-controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .btn-attack {
+      flex: 1;
+      background: rgba(255, 42, 95, 0.15);
+      border: 1px solid #ff2a5f;
+      color: #ff5c7c;
+      padding: 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-heal {
+      flex: 1;
+      background: rgba(0, 240, 255, 0.15);
+      border: 1px solid #00f0ff;
+      color: #00f0ff;
+      padding: 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <i class="fa-solid fa-atom"></i> PICCHI
+      <span class="sync-badge">ONLINE • SYNCED</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="document.getElementById('faceUpload').click()" title="Load Hologram Face">
+        <i class="fa-solid fa-image"></i> Face
+      </button>
+      <input type="file" id="faceUpload" accept="image/*" hidden onchange="loadCustomFace(event)" />
+    </div>
+  </header>
+
+  <main class="main-grid">
+    <!-- Left / Top: PICCHI Hologram & Voice -->
+    <section class="panel">
+      <div class="hologram-box">
+        <div class="avatar-ring" id="avatarRing">
+          <img id="hologramImg" src="picchi-avatar.jpg" alt="PICCHI Hologram" onerror="this.style.opacity='0.2'" />
+          <div class="scanline"></div>
+        </div>
+
+        <div class="wave-container" id="waveBox">
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+
+        <div class="status-label" id="aiState">PICCHI STANDBY</div>
+        <div class="speech-text" id="speechText">Yes Boss, I am ready. How can I assist you?</div>
+      </div>
+
+      <div class="chat-controls">
+        <button class="mic-btn" id="micBtn" onclick="startListening()"><i class="fa-solid fa-microphone"></i></button>
+        <input type="text" id="userInput" placeholder="Talk to PICCHI in English..." onkeypress="if(event.key==='Enter') handleCommand()" />
+        <button class="send-btn" onclick="handleCommand()"><i class="fa-solid fa-paper-plane"></i></button>
+      </div>
+    </section>
+
+    <!-- Right / Bottom: 3D AI Firewall Defense Wall -->
+    <section class="panel">
+      <div>
+        <div class="fw-header">
+          <span class="fw-title"><i class="fa-solid fa-shield-halved"></i> AI FIREWALL DEFENSE</span>
+          <span class="fw-status" id="fwStatus">WALL INTEGRITY: 100%</span>
+        </div>
+        <canvas id="firewallCanvas"></canvas>
+      </div>
+
+      <div class="fw-controls">
+        <button class="btn-attack" onclick="simulateAttack()"><i class="fa-solid fa-bug"></i> Simulate Intrusion</button>
+        <button class="btn-heal" onclick="repairWall()"><i class="fa-solid fa-wrench"></i> Reinforce Wall</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 1. Custom Face Loader (Saves locally in browser)
+    const savedFace = localStorage.getItem('picchi_face_data');
+    if (savedFace) document.getElementById('hologramImg').src = savedFace;
+
+    function loadCustomFace(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        document.getElementById('hologramImg').src = evt.target.result;
+        document.getElementById('hologramImg').style.opacity = '1';
+        localStorage.setItem('picchi_face_data', evt.target.result);
+        speak("Boss, my holographic face has been updated.");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // 2. Female English Voice Engine
+    function speak(text) {
+      document.getElementById('speechText').innerText = text;
+      document.getElementById('aiState').innerText = "PICCHI IS SPEAKING...";
+      document.getElementById('waveBox').classList.add('speaking');
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const femaleVoice = voices.find(v => v.lang.includes('en') && (v.name.includes('Female') || v.name.includes('Zira') || v.name.includes('Samantha') || v.name.includes('Google US English')));
+        if (femaleVoice) utter.voice = femaleVoice;
+        utter.pitch = 1.15;
+        utter.rate = 1.0;
+
+        utter.onend = () => {
+          document.getElementById('waveBox').classList.remove('speaking');
+          document.getElementById('aiState').innerText = "PICCHI STANDBY";
+        };
+        window.speechSynthesis.speak(utter);
+      } else {
+        setTimeout(() => {
+          document.getElementById('waveBox').classList.remove('speaking');
+          document.getElementById('aiState').innerText = "PICCHI STANDBY";
+        }, 3000);
+      }
+    }
+
+    // 3. Invisible Smart Reminders (No text on screen, speaks automatically every 45 mins)
+    setInterval(() => {
+      speak("Boss, you have been working for a while. Please drink a glass of water now.");
+    }, 45 * 60 * 1000);
+
+    // 4. Voice Recognition & Intelligent Reply
+    function startListening() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        speak("Boss, please type your command in the box below.");
+        return;
+      }
+      const rec = new SpeechRec();
+      rec.lang = 'en-US';
+      const btn = document.getElementById('micBtn');
+      btn.classList.add('listening');
+      document.getElementById('aiState').innerText = "LISTENING...";
+
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        document.getElementById('userInput').value = transcript;
+        handleCommand();
+      };
+      rec.onend = () => btn.classList.remove('listening');
+      rec.start();
+    }
+
+    function handleCommand() {
+      const input = document.getElementById('userInput');
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      const lower = msg.toLowerCase();
+
+      if (lower.includes('sad') || lower.includes('tired') || lower.includes('bad') || lower.includes('stress')) {
+        speak("Don't worry Boss, I am right here with you. Take a deep breath and relax for a few minutes.");
+      } else if (lower.includes('firewall') || lower.includes('security') || lower.includes('safe')) {
+        speak(`Boss, the AI Firewall wall integrity is currently at ${integrity} percent. All external intrusions are being monitored.`);
+      } else if (lower.includes('who are you') || lower.includes('name')) {
+        speak("I am PICCHI, your personal AI assistant and security guardian.");
+      } else if (lower.includes('time')) {
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        speak(`Boss, the current time is ${now}.`);
+      } else {
+        speak(`Understood Boss. Processing your request: ${msg}`);
+      }
+    }
+
+    // 5. Interactive AI Firewall Wall with Cracks on Intrusion
+    const canvas = document.getElementById('firewallCanvas');
+    const ctx = canvas.getContext('2d');
+    let integrity = 100;
+    let cracks = [];
+    let lasers = [];
+
+    function resizeCanvas() {
+      canvas.width = canvas.clientWidth;
+      canvas.height = canvas.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function simulateAttack() {
+      if (integrity > 25) integrity -= 18;
+      const statusEl = document.getElementById('fwStatus');
+      statusEl.innerText = `INTRUSION DETECTED — INTEGRITY: ${integrity}%`;
+      statusEl.classList.add('danger');
+
+      // Spawn incoming red attack laser & fracture cracks on the wall
+      const hitX = canvas.width * (0.45 + Math.random() * 0.35);
+      const hitY = canvas.height * (0.2 + Math.random() * 0.6);
+      lasers.push({ x1: 0, y1: Math.random() * canvas.height, x2: hitX, y2: hitY, life: 25 });
+
+      const branches = [];
+      for (let i = 0; i < 6; i++) {
+        const angle = (Math.PI * 2 * i) / 6 + (Math.random() * 0.5);
+        const len = 25 + Math.random() * 45;
+        branches.push({
+          mx: hitX + Math.cos(angle) * (len * 0.5) + (Math.random() * 10 - 5),
+          my: hitY + Math.sin(angle) * (len * 0.5) + (Math.random() * 10 - 5),
+          ex: hitX + Math.cos(angle) * len,
+          ey: hitY + Math.sin(angle) * len
+        });
+      }
+      cracks.push({ x: hitX, y: hitY, branches });
+
+      speak("Warning Boss! External software intrusion detected on the AI Firewall. Cracks forming, blocking unauthorized access now.");
+    }
+
+    function repairWall() {
+      integrity = 100;
+      cracks = [];
+      lasers = [];
+      const statusEl = document.getElementById('fwStatus');
+      statusEl.innerText = "WALL INTEGRITY: 100%";
+      statusEl.classList.remove('danger');
+      speak("AI Firewall wall reinforced, Boss. Integrity restored to 100 percent.");
+    }
+
+    function drawFirewall() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Draw Cybernetic Hex/Grid Energy Wall
+      const wallStartX = canvas.width * 0.38;
+      const wallWidth = canvas.width * 0.52;
+      const wallTop = 24;
+      const wallHeight = canvas.height - 48;
+
+      ctx.strokeStyle = integrity < 100 ? 'rgba(0, 210, 255, 0.45)' : 'rgba(0, 240, 255, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.fillStyle = 'rgba(0, 180, 255, 0.06)';
+      ctx.fillRect(wallStartX, wallTop, wallWidth, wallHeight);
+      ctx.strokeRect(wallStartX, wallTop, wallWidth, wallHeight);
+
+      // Wall Energy Blocks
+      const cols = 6, rows = 5;
+      const bw = wallWidth / cols, bh = wallHeight / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
+          ctx.strokeRect(wallStartX + c * bw + 3, wallTop + r * bh + 3, bw - 6, bh - 6);
+        }
+      }
+
+      // Draw Incoming Attack Lasers
+      lasers.forEach((l, idx) => {
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.strokeStyle = `rgba(255, 45, 85, ${l.life / 25})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        l.life--;
+        if (l.life <= 0) lasers.splice(idx, 1);
+      });
+
+      // Draw Glowing Cracks on the Wall
+      cracks.forEach(c => {
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#ff3b5c';
+        ctx.strokeStyle = '#ff6b35';
+        ctx.lineWidth = 2.2;
+        c.branches.forEach(b => {
+          ctx.beginPath();
+          ctx.moveTo(c.x, c.y);
+          ctx.lineTo(b.mx, b.my);
+          ctx.lineTo(b.ex, b.ey);
+          ctx.stroke();
+        });
+        ctx.shadowBlur = 0;
+      });
+
+      requestAnimationFrame(drawFirewall);
+    }
+    drawFirewall();
+  </script>
+</body>
+  </html>
+  
